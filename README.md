@@ -14,9 +14,9 @@ Android app -> Bluetooth local mode OR configured cloud endpoint
 ## Repository structure
 
 - `laptop/ble_gesture_control.py` – webcam hand tracking and Bluetooth command sender.
-- `esp32-main/Home_Automation.ino` – main ESP32 firmware with Wi-Fi HTTP server, Bluetooth, ESP-NOW receive, sensors and safety logic from the supplied firmware source.
+- `esp32-main/Home_Automation.ino` – main ESP32 firmware with Wi-Fi HTTP server, Bluetooth, ESP-NOW broadcast forwarding, sensors and safety logic.
 - `esp32-secondary/ESP32_Secondary_Receiver.ino` – ESP-NOW receiver with a user-editable first-board Wi-Fi MAC filter.
-- `android-app/` – Android Studio project source extracted from the supplied project archive.
+- `android-app/README.md` – Android source archive and configuration notes. The full Android Studio project is supplied separately as a download alongside this repository package.
 
 ## Gesture commands
 
@@ -29,7 +29,7 @@ Android app -> Bluetooth local mode OR configured cloud endpoint
 
 ## Laptop setup
 
-Install dependencies with `pip install opencv-python mediapipe pyserial`. Edit the Bluetooth COM port in `laptop/ble_gesture_control.py` to match your OS. Pair the laptop with the ESP32 Bluetooth device and run `python laptop/ble_gesture_control.py`. Press Esc to exit.
+Install dependencies with `pip install opencv-python mediapipe pyserial`. Edit the Bluetooth COM port in `laptop/ble_gesture_control.py` to match your OS. Pair the laptop with the main ESP32 Bluetooth device and run `python laptop/ble_gesture_control.py`. Press Esc to exit.
 
 ## ESP32 setup
 
@@ -38,13 +38,14 @@ Install dependencies with `pip install opencv-python mediapipe pyserial`. Edit t
 3. Upload the main sketch and read its Wi-Fi STA MAC and channel from Serial Monitor.
 4. In the secondary sketch, replace the `FIRST_ESP_MAC` six-byte placeholder with the main ESP32's **Wi-Fi STA MAC** (not Bluetooth MAC).
 5. Set `ESPNOW_CHANNEL` to the channel used by the main board, then upload the secondary sketch.
-6. Verify relay polarity, isolation and wiring before connecting mains loads.
+6. The main board broadcasts command strings to the ESP-NOW broadcast address; the secondary board filters incoming senders against the configured Wi-Fi STA MAC.
+7. Verify relay polarity, isolation and wiring before connecting mains loads.
 
-Compatibility: the secondary sketch uses the ESP32 Arduino core 3.x ESP-NOW receive callback signature. Adapt it for core 2.x if needed. The main firmware is preserved from the supplied source with Wi-Fi credentials replaced by placeholders. It has not been compiled or hardware-tested as part of this repository preparation.
+Compatibility: the secondary sketch uses the ESP32 Arduino core 3.x ESP-NOW receive callback signature. Adapt it for core 2.x if needed. The main firmware has not been compiled or hardware-tested as part of this repository preparation.
 
 ## Android app
 
-Open `android-app/` in Android Studio. Configure API keys through local environment/Secrets settings; `.env` and service-account files are excluded. `.env.example` contains placeholders only. For Internet access, the ESP32 endpoint must be reachable through a properly secured server, VPN or tunnel. A private LAN IP alone is not globally reachable. Validate cloud connectivity against a real endpoint before relying on it.
+Extract the separate Android source ZIP and open its project root in Android Studio. Configure API keys through local environment/Secrets settings; `.env` and service-account files are excluded. The supplied `.env.example` contains placeholders only. For Internet access, the ESP32 endpoint must be reachable through a properly secured server, VPN or tunnel. A private LAN IP alone is not globally reachable. Validate cloud connectivity against a real endpoint before relying on it.
 
 ## Main ESP32 pin mapping
 
