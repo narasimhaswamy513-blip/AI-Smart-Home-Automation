@@ -1,5 +1,5 @@
-/* ESP32 Smart Home Main Receiver Firmware.
- * Wi-Fi/HTTP, Bluetooth Classic, ESP-NOW receive, sensors and safety controls.
+/* ESP32 Smart Home Main Controller Firmware.
+ * Wi-Fi/HTTP, Bluetooth Classic, ESP-NOW broadcast forwarding, sensors and safety controls.
  * Configure Wi-Fi credentials locally before flashing. Never commit real secrets.
  */
 #include <WiFi.h>
@@ -29,6 +29,12 @@ WebServer server(8080);
 DHT dht(DHT_PIN, DHTTYPE);
 Servo gasServo;
 bool l1=false, l2=false, fan=false, gasRegulatorShut=false;
+uint8_t secondaryBroadcastAddress[] = {0xFF,0xFF,0xFF,0xFF,0xFF,0xFF};
+void sendToSecondary(const String &command) {
+  if (esp_now_is_peer_exist(secondaryBroadcastAddress)) {
+    esp_now_send(secondaryBroadcastAddress, (const uint8_t*)command.c_str(), command.length() + 1);
+  }
+}
 unsigned long lastWifiCheck=0;
 const unsigned long wifiCheckInterval=5000;
 
@@ -50,12 +56,7 @@ void handleCommand(String cmd) {
   else if (cmd=="GAS_REG_CLOSE") { gasRegulatorShut=true; gasServo.write(150); }
   else if (cmd=="ALL_OFF") { l1=false; l2=false; fan=false; }
   else if (cmd=="ALL_ON") { l1=true; l2=true; fan=true; }
-}
-
-void OnDataRecv(const uint8_t *mac, const uint8_t *data, int len) {
-  if (len<=0) return;
-  char buf[33]={0}; int n=len<32?len:32; memcpy(buf,data,n);
-  handleCommand(String(buf));
+  sendToSecondary(cmd);
 }
 
 String buildTelemetryString() {
@@ -93,8 +94,12 @@ void setup() {
 
   SerialBT.begin("Smart Home");
   if(esp_now_init()==ESP_OK) {
-    esp_now_register_recv_cb(OnDataRecv);
-    Serial.println("ESP-NOW receiver initialized");
+    esp_now_peer_info_t peerInfo = {};
+    memcpy(peerInfo.peer_addr, secondaryBroadcastAddress, 6);
+    peerInfo.channel = 0; // Follow the Wi-Fi channel selected by the connected router.
+    peerInfo.encrypt = false;
+    if (esp_now_add_peer(&peerInfo) == ESP_OK) Serial.println("ESP-NOW broadcast sender ready");
+    else Serial.println("ESP-NOW peer setup failed");
   } else Serial.println("ESP-NOW init failed");
 
   server.on("/cmd",[](){
